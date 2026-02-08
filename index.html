@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PassGen — Secure Password Generator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f0f13;--surface:#1a1a24;--surface2:#24243a;--border:#2a2a40;--text:#e4e4ef;--text2:#8888a0;--accent:#6c5ce7;--accent2:#a29bfe;--green:#00b894;--yellow:#fdcb6e;--orange:#e17055;--red:#d63031;--copy-bg:#2d3436}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;justify-content:center;padding:20px}
+.container{max-width:640px;width:100%}
+h1{text-align:center;font-size:1.8rem;margin:20px 0 6px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.subtitle{text-align:center;color:var(--text2);font-size:.85rem;margin-bottom:28px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.card h2{font-size:.95rem;color:var(--text2);margin-bottom:14px;text-transform:uppercase;letter-spacing:.05em}
+.mode-toggle{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin-bottom:16px}
+.mode-btn{flex:1;padding:10px;text-align:center;cursor:pointer;background:transparent;border:none;color:var(--text2);font-size:.9rem;transition:.2s}
+.mode-btn.active{background:var(--accent);color:#fff}
+.row{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.row label{flex:1;min-width:120px;color:var(--text2);font-size:.9rem}
+input[type=range]{flex:2;min-width:140px;accent-color:var(--accent);background:transparent}
+.len-val{min-width:40px;text-align:right;font-weight:700;color:var(--accent2);font-size:1.1rem}
+.toggles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toggle{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:var(--surface2);cursor:pointer;user-select:none;font-size:.85rem;border:1px solid transparent;transition:.15s}
+.toggle:hover{border-color:var(--border)}
+.toggle input{display:none}
+.toggle .box{width:18px;height:18px;border-radius:4px;border:2px solid var(--text2);display:flex;align-items:center;justify-content:center;transition:.15s;flex-shrink:0}
+.toggle input:checked+.box{background:var(--accent);border-color:var(--accent)}
+.toggle input:checked+.box::after{content:'✓';color:#fff;font-size:12px}
+.batch-row{display:flex;gap:8px;margin-top:4px}
+.batch-btn{padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-size:.85rem;transition:.15s}
+.batch-btn.active,.batch-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.generate-btn{width:100%;padding:14px;border:none;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);color:#fff;font-size:1rem;font-weight:600;cursor:pointer;transition:.2s;margin-top:8px}
+.generate-btn:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(108,92,231,.4)}
+.generate-btn:active{transform:translateY(0)}
+.output{margin-top:0}
+.pw-item{display:flex;align-items:center;gap:8px;background:var(--surface2);border-radius:8px;padding:10px 14px;margin-bottom:8px;font-family:'SF Mono',Monaco,Consolas,monospace;font-size:.9rem;word-break:break-all;line-height:1.4}
+.pw-item .pw-text{flex:1}
+.copy-btn{padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-size:.8rem;white-space:nowrap;transition:.15s}
+.copy-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.copy-btn.copied{background:var(--green);color:#fff;border-color:var(--green)}
+.strength-bar{height:6px;border-radius:3px;background:var(--surface2);margin-top:10px;overflow:hidden}
+.strength-fill{height:100%;border-radius:3px;transition:width .3s,background .3s}
+.strength-info{display:flex;justify-content:space-between;margin-top:6px;font-size:.8rem;color:var(--text2)}
+.strength-label{font-weight:600}
+.passphrase-opts{margin-top:8px}
+.passphrase-opts .row label{min-width:100px}
+select{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:.85rem}
+.hidden{display:none}
+@media(max-width:480px){.toggles{grid-template-columns:1fr}.container{padding:0}}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>PassGen</h1>
+<p class="subtitle">Secure password &amp; passphrase generator</p>
+
+<div class="card">
+<div class="mode-toggle">
+<button class="mode-btn active" onclick="setMode('password')">Password</button>
+<button class="mode-btn" onclick="setMode('passphrase')">Passphrase</button>
+</div>
+
+<div id="pw-opts">
+<div class="row">
+<label>Length</label>
+<input type="range" id="length" min="8" max="128" value="20" oninput="updateLen()">
+<span class="len-val" id="len-val">20</span>
+</div>
+<div class="toggles">
+<label class="toggle"><input type="checkbox" id="upper" checked><span class="box"></span>Uppercase (A-Z)</label>
+<label class="toggle"><input type="checkbox" id="lower" checked><span class="box"></span>Lowercase (a-z)</label>
+<label class="toggle"><input type="checkbox" id="numbers" checked><span class="box"></span>Numbers (0-9)</label>
+<label class="toggle"><input type="checkbox" id="symbols" checked><span class="box"></span>Symbols (!@#...)</label>
+<label class="toggle"><input type="checkbox" id="exclude-ambig"><span class="box"></span>Exclude ambiguous</label>
+</div>
+</div>
+
+<div id="pp-opts" class="hidden passphrase-opts">
+<div class="row">
+<label>Words</label>
+<input type="range" id="word-count" min="3" max="10" value="5" oninput="document.getElementById('wc-val').textContent=this.value">
+<span class="len-val" id="wc-val">5</span>
+</div>
+<div class="row">
+<label>Separator</label>
+<select id="separator">
+<option value="-">Hyphen (-)</option>
+<option value=" ">Space</option>
+<option value=".">Dot (.)</option>
+<option value="_">Underscore (_)</option>
+</select>
+</div>
+<div class="toggles">
+<label class="toggle"><input type="checkbox" id="pp-caps" checked><span class="box"></span>Capitalize words</label>
+<label class="toggle"><input type="checkbox" id="pp-num"><span class="box"></span>Add number</label>
+</div>
+</div>
+
+<div style="margin-top:14px">
+<label style="color:var(--text2);font-size:.85rem">Batch generate</label>
+<div class="batch-row" id="batch-row">
+<button class="batch-btn active" onclick="setBatch(1)">1</button>
+<button class="batch-btn" onclick="setBatch(5)">5</button>
+<button class="batch-btn" onclick="setBatch(10)">10</button>
+</div>
+</div>
+
+<button class="generate-btn" onclick="generate()">Generate</button>
+</div>
+
+<div class="card output" id="output-card" style="display:none">
+<h2>Generated</h2>
+<div id="results"></div>
+<div class="strength-bar"><div class="strength-fill" id="str-fill"></div></div>
+<div class="strength-info"><span class="strength-label" id="str-label"></span><span id="str-entropy"></span></div>
+</div>
+</div>
+
+<script>
+const WORDS=["abandon","ability","able","about","above","absent","absorb","abstract","absurd","abuse","access","accident","account","accuse","achieve","acid","across","action","actor","actress","actual","adapt","address","adjust","admit","adult","advance","advice","afford","afraid","again","agent","agree","ahead","allow","almost","alone","alpha","already","also","alter","always","amateur","amazing","among","amount","amused","anchor","ancient","anger","angle","angry","animal","annual","another","answer","anxiety","apart","apple","approve","area","arena","armor","army","arrive","arrow","artist","artwork","aspect","asset","assist","assume","attack","attend","august","autumn","average","avoid","awake","aware","bacon","badge","balance","ball","bamboo","banana","banner","barrel","basic","basket","battle","beach","bean","beauty","become","before","begin","behind","believe","bench","benefit","best","better","between","beyond","bicycle","bird","birth","bitter","black","blade","blame","blanket","blast","blaze","bleed","blend","bless","blind","blood","blossom","blue","board","boat","body","bomb","bone","bonus","book","boost","border","bottom","bounce","brain","brand","brave","bread","breeze","brick","bridge","brief","bright","bring","broad","broken","brother","brown","brush","bubble","buddy","budget","buffalo","build","bullet","bundle","burden","burger","burst","busy","butter","buyer","cabin","cable","cactus","cage","cake","call","calm","camera","camp","canal","cancel","candy","capable","capital","captain","carbon","card","career","cargo","carpet","carry","case","castle","casual","catch","cause","caution","cave","celery","cement","census","cereal","chain","chair","chalk","chamber","change","chaos","chapter","charge","chase","cheap","check","cheese","cherry","chest","chicken","chief","child","choice","choose","chunk","circle","citizen","city","civil","claim","clap","clarify","claw","clay","clean","clerk","clever","click","client","cliff","climb","clinic","clip","clock","close","cloth","cloud","clown","club","cluster","coach","coast","coconut","code","coffee","coil","coin","collect","color","column","combine","come","comfort","comic","common","company","concert","connect","consider","control","convince","cook","cool","copper","copy","coral","core","corn","correct","cost","cotton","couch","country","couple","course","cousin","cover","craft","crash","crater","crazy","cream","credit","crew","crisis","critic","crop","cross","crowd","crucial","cruel","cruise","crumble","crush","crystal","cube","culture","cupboard","curtain","curve","cushion","custom","cycle","daily","damage","dance","danger","daring","dash","daughter","dawn","debate","december","decide","decline","decorate","decrease","deer","defense","define","degree","delay","deliver","demand","denial","dentist","deny","depart","depend","deposit","depth","deputy","derive","describe","desert","design","detail","detect","develop","device","devote","diagram","diamond","diary","diesel","diet","differ","digital","dignity","dilemma","dinner","dinosaur","direct","dirt","disagree","discover","disease","dish","dismiss","disorder","display","distance","divide","doctor","document","dollar","dolphin","domain","donate","donkey","donor","door","double","dragon","drama","drastic","draw","dream","dress","drift","drill","drink","drive","drop","drum","dry","duck","dumb","dune","during","dust","dutch","duty","dwarf","dynamic","eager","eagle","early","earn","earth","easily","east","easy","echo","ecology","economy","edge","edit","educate","effort","eight","either","elbow","elder","electric","elegant","element","elephant","elite","emerge","emotion","employ","empower","empty","enable","encore","end","endless","endorse","enemy","energy","enforce","engage","engine","enjoy","enough","enrich","entire","entry","envelope","episode","equal","equip","erase","erode","erosion","error","erupt","escape","essay","essence","estate","eternal","ethics","evidence","evil","evolve","exact","example","excess","exchange","excite","exclude","excuse","execute","exercise","exhaust","exhibit","exile","exist","expand","expect","expire","explain","expose","express","extend","extra","eyebrow","fabric","face","faculty","fade","faint","faith","fall","false","family","famous","fancy","fantasy","farm","fashion","fatal","father","fatigue","fault","favorite","feature","february","federal","feel","female","fence","festival","fetch","fever","field","figure","film","filter","final","find","finger","finish","fire","firm","fiscal","fish","fitness","flag","flame","flash","flat","flavor","flee","flight","flip","float","flock","floor","flower","fluid","flush","fly","foam","focus","follow","food","foot","force","forest","forget","fork","fortune","forum","forward","fossil","foster","found","fox","fragile","frame","frequent","fresh","friend","fringe","frog","front","frost","frown","frozen","fruit","fuel","fun","funny","furnace","fury","future","gadget","gain","galaxy","gallery","game","gap","garage","garbage","garden","garlic","gate","gauge","general","genius","genre","gentle","genuine","gesture","ghost","giant","gift","giggle","giraffe","glad","glance","glare","glass","globe","gloom","glory","glove","glow","glue","goat","goddess","gold","good","goose","gorilla","gospel","gossip","govern","gown","grab","grace","grain","grant","grape","grass","gravity","great","green","grid","grief","grit","grocery","group","grow","grunt","guard","guess","guide","guilt","guitar","gun","gym","habit","half","hammer","hamster","hand","happy","harbor","hard","harvest","hat","hawk","hazard","head","health","heart","heavy","hedgehog","height","hello","help","hero","hill","hint","hire","history","hobby","hockey","hold","hole","holiday","home","honey","hood","hope","horn","horror","horse","hospital","host","hotel","hover","hub","huge","human","humble","humor","hundred","hungry","hunt","hurdle","hurry","hurt","husband","hybrid","ice","icon","idea","identify","idle","ignore","image","imitate","immense","immune","impact","impose","improve","impulse","inch","include","income","increase","index","indicate","indoor","industry","infant","inflict","inform","initial","inject","inmate","inner","innocent","input","inquiry","insane","insect","inside","inspire","install","intact","interest","invest","invite","involve","iron","island","isolate","issue","item","ivory","jacket","jaguar","joke","journey","joy","judge","juice","jump","jungle","junior","junk","just","kangaroo","keen","keep","kernel","key","kick","kidney","kind","kingdom","kiss","kitchen","kite","kitten","knife","know","labor","ladder","lake","lamp","language","laptop","large","later","latin","laugh","laundry","layer","lazy","leader","leaf","learn","leave","lecture","left","legend","leisure","lemon","length","lens","leopard","lesson","letter","level","liberty","library","license","life","lift","light","like","limb","limit","link","lion","liquid","list","little","live","lizard","load","loan","lobster","local","lock","logic","lonely","long","loop","lottery","loud","lounge","love","loyal","lucky","lumber","lunar","lunch","luxury","lyrics","machine","magic","magnet","maid","mail","major","make","mammal","manage","mandate","mango","mansion","manual","maple","marble","march","margin","marine","market","marriage","mask","mass","master","match","material","math","matrix","matter","maximum","maze","meadow","mean","measure","media","melody","member","memory","mention","mentor","mercy","merge","merit","method","middle","midnight","million","mimic","mind","minimum","minor","minute","miracle","mirror","misery","miss","mistake","mix","model","modify","mom","moment","monitor","monkey","monster","month","moon","morning","mosquito","mother","motion","motor","mountain","mouse","move","movie","much","muffin","multiply","muscle","museum","music","must","mutual","myself","mystery","myth","naive","name","napkin","narrow","nasty","nation","nature","near","neck","need","negative","neglect","neither","nephew","nerve","nest","net","network","neutral","never","news","next","nice","night","noble","noise","nominee","normal","north","nose","notable","nothing","notice","novel","now","nuclear","number","nurse","nut","oak","obey","object","oblige","obscure","observe","obtain","obvious","occur","ocean","october","odor","off","offer","office","often","oil","okay","old","olive","olympic","omit","once","one","onion","online","only","open","opera","opinion","oppose","option","orange","orbit","orchard","order","organ","orient","original","orphan","ostrich","other","outdoor","outer","output","outside","oval","oven","over","own","owner","oxygen","oyster","ozone","pact","paddle","page","pair","palace","palm","panda"];
+let mode='password',batch=1;
+function setMode(m){mode=m;document.querySelectorAll('.mode-btn').forEach((b,i)=>b.classList.toggle('active',i===(m==='password'?0:1)));document.getElementById('pw-opts').classList.toggle('hidden',m!=='password');document.getElementById('pp-opts').classList.toggle('hidden',m!=='passphrase')}
+function setBatch(n){batch=n;document.querySelectorAll('.batch-btn').forEach(b=>b.classList.toggle('active',+b.textContent===n))}
+function updateLen(){document.getElementById('len-val').textContent=document.getElementById('length').value}
+function rng(max){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%max}
+function genPassword(){
+const len=+document.getElementById('length').value;
+const exc=document.getElementById('exclude-ambig').checked;
+let chars='';
+if(document.getElementById('upper').checked)chars+=exc?'ABCDEFGHJKLMNPQRSTUVWXYZ':'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+if(document.getElementById('lower').checked)chars+=exc?'abcdefghjkmnpqrstuvwxyz':'abcdefghijklmnopqrstuvwxyz';
+if(document.getElementById('numbers').checked)chars+=exc?'23456789':'0123456789';
+if(document.getElementById('symbols').checked)chars+='!@#$%^&*()_+-=[]{}|;:,.<>?';
+if(!chars)chars='abcdefghijklmnopqrstuvwxyz';
+let pw='';for(let i=0;i<len;i++)pw+=chars[rng(chars.length)];
+const poolSize=chars.length;
+const entropy=Math.round(len*Math.log2(poolSize));
+return{pw,entropy,poolSize,len}
+}
+function genPassphrase(){
+const wc=+document.getElementById('word-count').value;
+const sep=document.getElementById('separator').value;
+const cap=document.getElementById('pp-caps').checked;
+const addNum=document.getElementById('pp-num').checked;
+let words=[];for(let i=0;i<wc;i++){let w=WORDS[rng(WORDS.length)];if(cap)w=w[0].toUpperCase()+w.slice(1);words.push(w)}
+let pp=words.join(sep);
+if(addNum)pp+=sep+rng(100);
+const entropy=Math.round(wc*Math.log2(WORDS.length)+(addNum?Math.log2(100):0));
+return{pw:pp,entropy,poolSize:WORDS.length,len:wc}
+}
+function strengthInfo(entropy){
+if(entropy>=128)return{pct:100,color:'var(--green)',label:'Very Strong'};
+if(entropy>=80)return{pct:80,color:'var(--green)',label:'Strong'};
+if(entropy>=60)return{pct:60,color:'var(--yellow)',label:'Moderate'};
+if(entropy>=40)return{pct:40,color:'var(--orange)',label:'Weak'};
+return{pct:20,color:'var(--red)',label:'Very Weak'}
+}
+function generate(){
+const results=[];
+for(let i=0;i<batch;i++)results.push(mode==='password'?genPassword():genPassphrase());
+const container=document.getElementById('results');
+container.innerHTML=results.map((r,i)=>`<div class="pw-item"><span class="pw-text">${escHtml(r.pw)}</span><button class="copy-btn" onclick="copyPw(this,'${escAttr(r.pw)}')">Copy</button></div>`).join('');
+const e=results[0].entropy;
+const s=strengthInfo(e);
+document.getElementById('str-fill').style.cssText=`width:${s.pct}%;background:${s.color}`;
+document.getElementById('str-label').textContent=s.label;
+document.getElementById('str-label').style.color=s.color;
+document.getElementById('str-entropy').textContent=e+' bits entropy';
+document.getElementById('output-card').style.display='block';
+}
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function escAttr(s){return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+function copyPw(btn,pw){navigator.clipboard.writeText(pw).then(()=>{btn.textContent='Copied!';btn.classList.add('copied');setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied')},1500)})}
+generate();
+</script>
+</body>
+</html>
